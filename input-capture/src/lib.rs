@@ -509,13 +509,19 @@ mod tests {
 
         capture.create(1, vec![shared.clone()]).await.unwrap();
         capture.create(2, vec![shared.clone()]).await.unwrap();
-        assert_eq!(mock.created.lock().unwrap().as_slice(), &[shared.clone()]);
+        assert_eq!(
+            mock.created.lock().unwrap().as_slice(),
+            std::slice::from_ref(&shared)
+        );
 
         capture.destroy(1).await.unwrap();
         assert!(mock.destroyed.lock().unwrap().is_empty());
         assert_eq!(capture.point_map.get(&shared), Some(&vec![2]));
 
         capture.destroy(2).await.unwrap();
-        assert_eq!(mock.destroyed.lock().unwrap().as_slice(), &[shared]);
+        assert_eq!(
+            mock.destroyed.lock().unwrap().as_slice(),
+            std::slice::from_ref(&shared)
+        );
     }
 }

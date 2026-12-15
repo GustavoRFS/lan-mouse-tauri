@@ -10,6 +10,17 @@ nix run github:feschber/lan-mouse -- --help
 
 ```
 
+The desktop package uses Tauri and builds its React frontend from `ui/`. NixOS
+packaging is currently deprioritized during the Linux and Windows migration
+pass; the package still references the retired GTK4/libadwaita frontend, and
+its npm dependencies are not vendored for an offline build. See
+[`docs/tauri-migration-status.md`](../docs/tauri-migration-status.md) for the
+steps to resume it.
+
+The package currently runs `npm ci` during its build. Its npm dependency cache
+has not yet been vendored, so builds in Nix sandboxes without network access
+need that packaging follow-up before they can complete.
+
 ## Home-manager module
 
 Add input:

@@ -176,8 +176,7 @@ mod tests {
         let updates = sender
             .pending_chunks()
             .into_iter()
-            .map(|chunk| receiver.push(chunk).unwrap())
-            .flatten()
+            .filter_map(|chunk| receiver.push(chunk).unwrap())
             .collect::<Vec<_>>();
 
         assert_eq!(

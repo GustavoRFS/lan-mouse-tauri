@@ -495,7 +495,7 @@ pub fn is_service_running() -> bool {
 
 #[cfg(test)]
 mod audio_tests {
-    use super::{AudioConfig, AudioMode};
+    use super::{AudioConfig, AudioMode, AudioPeerStatus};
 
     #[test]
     fn audio_config_ipc_json_round_trips() {
@@ -513,5 +513,46 @@ mod audio_tests {
 
         assert!(json.contains("\"send\""));
         assert_eq!(serde_json::from_str::<AudioConfig>(&json).unwrap(), config);
+    }
+
+    #[test]
+    fn audio_peer_status_ipc_uses_snake_case_variant_names() {
+        assert_eq!(
+            serde_json::to_string(&AudioPeerStatus::Off).unwrap(),
+            "\"off\""
+        );
+        assert_eq!(
+            serde_json::to_string(&AudioPeerStatus::WaitingForPeer).unwrap(),
+            "\"waiting_for_peer\""
+        );
+        assert_eq!(
+            serde_json::to_string(&AudioPeerStatus::Starting).unwrap(),
+            "\"starting\""
+        );
+        assert_eq!(
+            serde_json::to_string(&AudioPeerStatus::Active).unwrap(),
+            "\"active\""
+        );
+        assert_eq!(
+            serde_json::to_value(AudioPeerStatus::DeviceUnavailable("no device".into())).unwrap(),
+            serde_json::json!({"device_unavailable": "no device"})
+        );
+        assert_eq!(
+            serde_json::to_value(AudioPeerStatus::Error("backend failed".into())).unwrap(),
+            serde_json::json!({"error": "backend failed"})
+        );
+        assert_eq!(
+            serde_json::to_value(super::FrontendEvent::AudioPeerStatus {
+                handle: 7,
+                status: AudioPeerStatus::DeviceUnavailable("no device".into()),
+            })
+            .unwrap(),
+            serde_json::json!({
+                "AudioPeerStatus": {
+                    "handle": 7,
+                    "status": {"device_unavailable": "no device"}
+                }
+            })
+        );
     }
 }

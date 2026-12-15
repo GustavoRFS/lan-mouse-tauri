@@ -94,13 +94,15 @@
               [
                 rustToolchain
                 pkg-config
-                gtk4
-                libadwaita
+                nodejs_24
                 librsvg
               ]
               ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
                 libX11
                 libXtst
+                libpulseaudio
+                webkitgtk_4_1
+                libayatana-appindicator
               ];
             env.RUST_SRC_PATH = "${rustToolchain}/lib/rustlib/src/rust/library";
           };

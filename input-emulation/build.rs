@@ -1,8 +1,10 @@
 fn main() {
-    let unix = cfg!(unix);
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let target_family = std::env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default();
+    let unix = target_family.split(',').any(|family| family == "unix");
     let libei = cfg!(feature = "libei");
     let x11 = cfg!(feature = "x11");
-    let macos = cfg!(target_os = "macos");
+    let macos = target_os == "macos";
     let wlroots = cfg!(feature = "wlroots");
     let rdp = cfg!(feature = "remote_desktop_portal");
 

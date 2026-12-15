@@ -31,6 +31,7 @@ use lan_mouse_proto::{
 use log;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
+    future::Future,
     io,
     net::{IpAddr, SocketAddr},
     path::PathBuf,
@@ -225,6 +226,21 @@ impl Service {
     }
 
     pub async fn run(&mut self) -> Result<(), ServiceError> {
+        self.run_until(async {
+            signal::ctrl_c().await.expect("failed to wait for CTRL+C");
+        })
+        .await
+    }
+
+    /// Run the service until `shutdown` completes, then terminate all workers.
+    ///
+    /// This allows an embedding application to stop the service without
+    /// sending a process-wide Ctrl+C signal.
+    pub async fn run_until<F>(&mut self, shutdown: F) -> Result<(), ServiceError>
+    where
+        F: Future<Output = ()>,
+    {
+        tokio::pin!(shutdown);
         let mut grid_retry = tokio::time::interval(std::time::Duration::from_secs(2));
         let active = self.client_manager.active_clients();
         for handle in active.iter() {
@@ -247,7 +263,7 @@ impl Service {
                 event = self.resolver.event() => self.handle_resolver_event(event),
                 _ = grid_retry.tick() => self.retry_grid_snapshots(),
                 _ = self.config.changed() => self.handle_config_change(),
-                r = signal::ctrl_c() => break r.expect("failed to wait for CTRL+C"),
+                _ = &mut shutdown => break,
             }
         }
 

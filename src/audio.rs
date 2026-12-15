@@ -298,55 +298,6 @@ fn spawn_capture(
     ActiveCapture { cancellation, task }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use tokio::{
-        sync::{mpsc, oneshot},
-        task::LocalSet,
-    };
-
-    #[test]
-    fn capture_worker_stays_alive_while_audio_frames_are_consumed() {
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
-
-        runtime.block_on(LocalSet::new().run_until(async {
-            let (frames_tx, frames_rx) = mpsc::channel(1);
-            let (stop_tx, mut stop_rx) = oneshot::channel();
-            let capture = AudioCapture {
-                frames: frames_rx,
-                stop: stop_tx,
-            };
-            let channel = crate::capture::test_utils::audio_channel();
-            let mut active = spawn_capture(7, capture, channel.sender());
-
-            tokio::task::yield_now().await;
-            assert!(matches!(
-                stop_rx.try_recv(),
-                Err(oneshot::error::TryRecvError::Empty)
-            ));
-
-            frames_tx
-                .send(lan_mouse_audio::PcmFrame {
-                    track: AudioTrack::Microphone,
-                    sequence: 0,
-                    timestamp_48khz: 0,
-                    channels: 1,
-                    samples: vec![0; lan_mouse_audio::SAMPLES_PER_FRAME],
-                })
-                .await
-                .unwrap();
-            tokio::task::yield_now().await;
-
-            active.cancellation.cancel();
-            (&mut active.task).await.unwrap();
-        }));
-    }
-}
-
 fn capture_source(
     track: AudioTrack,
     config: &AudioConfig,
@@ -445,5 +396,54 @@ impl AudioBackend for UnavailableAudioBackend {
         Err(AudioError::BackendUnavailable(
             "audio sharing is supported on Windows and Linux".into(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::{
+        sync::{mpsc, oneshot},
+        task::LocalSet,
+    };
+
+    #[test]
+    fn capture_worker_stays_alive_while_audio_frames_are_consumed() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+
+        runtime.block_on(LocalSet::new().run_until(async {
+            let (frames_tx, frames_rx) = mpsc::channel(1);
+            let (stop_tx, mut stop_rx) = oneshot::channel();
+            let capture = AudioCapture {
+                frames: frames_rx,
+                stop: stop_tx,
+            };
+            let channel = crate::capture::test_utils::audio_channel();
+            let mut active = spawn_capture(7, capture, channel.sender());
+
+            tokio::task::yield_now().await;
+            assert!(matches!(
+                stop_rx.try_recv(),
+                Err(oneshot::error::TryRecvError::Empty)
+            ));
+
+            frames_tx
+                .send(lan_mouse_audio::PcmFrame {
+                    track: AudioTrack::Microphone,
+                    sequence: 0,
+                    timestamp_48khz: 0,
+                    channels: 1,
+                    samples: vec![0; lan_mouse_audio::SAMPLES_PER_FRAME],
+                })
+                .await
+                .unwrap();
+            tokio::task::yield_now().await;
+
+            active.cancellation.cancel();
+            (&mut active.task).await.unwrap();
+        }));
     }
 }

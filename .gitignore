@@ -1,4 +1,7 @@
 /target
+/gen/
+/ui/node_modules/
+/ui/dist/
 .gdbinit
 .idea/
 .vs/
@@ -12,3 +15,9 @@ extfile.conf
 # flatpak files
 .flatpak-builder
 repo
+
+# Tauri desktop icon generator also emits mobile/store assets, which this app does not target.
+/icons/android/
+/icons/ios/
+/icons/Square*.png
+/icons/StoreLogo.png
