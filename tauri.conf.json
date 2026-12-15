@@ -33,6 +33,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "category": "Utility",
     "shortDescription": "Share mouse and keyboard between computers",
     "macOS": { "infoPlist": "Info.plist" },
@@ -43,5 +44,14 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY0QzNDOUEwREMwRTI2RjkKUldUNUpnN2NvTW5EOU9MaW9pYlFaZEVqdVZjYjczb0ZERGpwK2V1TG1pcDM3S2l4YjFsTVdTZFoK",
+      "endpoints": [
+        "https://github.com/GustavoRFS/lan-mouse-tauri/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true
+    }
   }
 }
