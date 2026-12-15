@@ -557,6 +557,28 @@ async fn receive_loop(
     disconnect(&client_manager, handle, addr, &conns, &tx).await;
 }
 
+async fn disconnect(
+    client_manager: &ClientManager,
+    handle: ClientHandle,
+    addr: SocketAddr,
+    conns: &Mutex<HashMap<SocketAddr, ClientConnection>>,
+    tx: &Sender<(ClientHandle, NetworkEvent)>,
+) {
+    log::warn!("client ({handle}) @ {addr} connection closed");
+    let removed = conns.lock().await.remove(&addr).is_some();
+    client_manager.set_active_addr(handle, None);
+    client_manager.set_peer_commit(handle, None);
+    client_manager.set_peer_fingerprint(handle, None);
+    client_manager.set_monitor_grid_version(handle, None);
+    client_manager.set_alive(handle, false);
+    if removed {
+        tx.send((handle, NetworkEvent::Disconnected))
+            .expect("channel closed");
+    }
+    let active: Vec<SocketAddr> = conns.lock().await.keys().copied().collect();
+    log::info!("active connections: {active:?}");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -594,26 +616,4 @@ mod tests {
             Some(&expected)
         );
     }
-}
-
-async fn disconnect(
-    client_manager: &ClientManager,
-    handle: ClientHandle,
-    addr: SocketAddr,
-    conns: &Mutex<HashMap<SocketAddr, ClientConnection>>,
-    tx: &Sender<(ClientHandle, NetworkEvent)>,
-) {
-    log::warn!("client ({handle}) @ {addr} connection closed");
-    let removed = conns.lock().await.remove(&addr).is_some();
-    client_manager.set_active_addr(handle, None);
-    client_manager.set_peer_commit(handle, None);
-    client_manager.set_peer_fingerprint(handle, None);
-    client_manager.set_monitor_grid_version(handle, None);
-    client_manager.set_alive(handle, false);
-    if removed {
-        tx.send((handle, NetworkEvent::Disconnected))
-            .expect("channel closed");
-    }
-    let active: Vec<SocketAddr> = conns.lock().await.keys().copied().collect();
-    log::info!("active connections: {active:?}");
 }

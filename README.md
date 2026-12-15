@@ -15,7 +15,11 @@ Focus lies on performance, ease of use and a maintainable implementation that ca
 
 ***blazingly fast™*** because it's written in rust.
 
-- _Now with a gtk frontend_
+- _Now with a Tauri desktop frontend_
+
+The active Tauri migration target is Linux and Windows. macOS and NixOS
+packaging work is paused, not removed; see [Tauri migration status](docs/tauri-migration-status.md)
+for the remaining work and steps to resume it.
 
 <picture>
     <source media="(prefers-color-scheme: dark)" srcset="/screenshots/dark.png?raw=true">
@@ -31,7 +35,7 @@ There are currently no mitigations in place for timing side-channel attacks.
 
 ## Clipboard sharing in this fork
 
-Clipboard sharing is enabled by default and can be paused in the app. Text (up to 256 KiB) and native clipboard images (encoded PNG, up to 8 MiB) are sent to every connected, authenticated peer that supports the corresponding format. An image copied directly from a drawing app or browser is an image clipboard item; an image file copied in Explorer or Files is a file clipboard item. Copied files and folders have no size limit and are transferred only when pasted, over TLS on TCP using the Lan Mouse port (4242 by default), so the firewall of every device has to allow TCP on that port as well. On Windows they paste in Explorer, which shows its own progress; apps that only accept file paths, such as browsers, cannot paste them. On Linux the paste waits until the files are downloaded. On wlroots Wayland desktops, hidden-window clipboard monitoring requires `wl-clipboard` (`wl-paste`).
+Clipboard sharing is enabled by default and can be paused in the app. Text (up to 256 KiB) and native clipboard images (encoded PNG, up to 8 MiB) are sent to every connected, authenticated peer that supports the corresponding format. An image copied directly from a drawing app or browser is an image clipboard item; an image file copied in Explorer or Files is a file clipboard item. File contents are transferred over TLS on TCP using the Lan Mouse port (4242 by default), so the firewall of every device has to allow TCP on that port as well. Windows offers remote files virtually and downloads them only when pasted in Explorer. Linux advertises remote file names first and downloads files into a temporary local directory only when a paste target requests their URIs; GTK3 uses the same runtime stack as Tauri's WebKit view. macOS currently uses the eager temporary-path fallback and is outside this migration's validation scope. On Wayland, the native clipboard watcher requires a compositor with the data-control protocol.
 
 ## Audio sharing
 
@@ -41,12 +45,16 @@ Linux uses a PulseAudio-compatible server, including PipeWire's PulseAudio servi
 
 ## OS Support
 
-Most current desktop environments and operating systems are fully supported, this includes
+Current core backend support includes the following environments. The Tauri
+desktop migration is active on Linux and Windows; macOS packaging is
+deprioritized for this pass and can resume later, as described in the
+[migration status](docs/tauri-migration-status.md).
+
 - GNOME >= 45
 - KDE Plasma >= 6.1
 - Most wlroots based compositors, including Sway (>= 1.8), Hyprland and Wayfire
 - Windows
-- MacOS
+- macOS core support (Tauri desktop packaging deferred)
 
 
 ### Caveats / Known Issues
@@ -94,6 +102,8 @@ paru -S lan-mouse-git
 
 - nixpkgs: [search.nixos.org](https://search.nixos.org/packages?channel=unstable&show=lan-mouse&from=0&size=50&sort=relevance&type=packages&query=lan-mouse)
 - flake: [README.md](./nix/README.md)
+- The Tauri migration's NixOS package is currently paused and has known
+  dependency and offline-build work remaining; see the [migration status](docs/tauri-migration-status.md).
 </details>
 
 <details>
@@ -111,12 +121,11 @@ dnf install lan-mouse
 <details>
     <summary>MacOS</summary>
 
-- Download the package for your Mac (Intel or ARM) from the releases page
-- Unzip it
-- Remove the quarantine with `xattr -rd com.apple.quarantine "Lan Mouse.app"`
-- Launch the app
-- Use the menu bar item to open the settings window or quit Lan Mouse. Bundled macOS builds run as a menu bar app and do not keep a Dock icon visible.
-- Grant accessibility permissions in System Preferences
+Tauri builds for macOS are paused during the current Linux and Windows migration
+pass. Existing macOS core support has not been removed. See the
+[migration status](docs/tauri-migration-status.md) before using a build from
+this branch; the macOS bundle and native clipboard, tray, and privacy flows
+need a dedicated verification pass before this migration can be resumed there.
 
 </details>
 
@@ -136,10 +145,10 @@ winget install lan-mouse
 
 First make sure to [install the necessary dependencies](#installing-dependencies-for-development--compiling-from-source).
 
-Precompiled release binaries for Windows, MacOS and Linux are available in the [releases section](https://github.com/feschber/lan-mouse/releases).
-For Windows, the depenedencies are included in the .zip file, for other operating systems see [Installing Dependencies](#installing-dependencies-for-development--compiling-from-source).
+Precompiled release binaries for Windows and Linux are available in the [releases section](https://github.com/feschber/lan-mouse/releases). macOS Tauri bundles are paused during this migration pass; see the [migration status](docs/tauri-migration-status.md).
+Windows releases include NSIS and MSI installers. The portable zip contains the executable; the WebView2 runtime must be installed separately when it is not already present. For other operating systems see [Installing Dependencies](#installing-dependencies-for-development--compiling-from-source).
 
-Alternatively, the `lan-mouse` binary can be compiled from source (see below).
+Alternatively, build the desktop app from source (see below). The Rust-only daemon can still be built with `--no-default-features`.
 
 ### Installing desktop file, app icon and firewall rules (optional)
 ```sh
@@ -148,7 +157,7 @@ sudo cp path/to/lan-mouse /usr/local/bin/
 
 # install app icon
 sudo mkdir -p /usr/local/share/icons/hicolor/scalable/apps
-sudo cp lan-mouse-gtk/resources/de.feschber.LanMouse.svg /usr/local/share/icons/hicolor/scalable/apps
+sudo cp icons/lan-mouse.svg /usr/local/share/icons/hicolor/scalable/apps/de.feschber.LanMouse.svg
 
 # update icon cache
 gtk-update-icon-cache /usr/local/share/icons/hicolor/
@@ -167,8 +176,9 @@ can be easily compiled via cargo or nix:
 
 ### Compiling and installing manually:
 ```sh
-# compile in release mode
-cargo build --release
+# install Node.js LTS and the native Tauri prerequisites for your OS first
+npm --prefix ui ci
+npm --prefix ui run tauri:build
 
 # install lan-mouse
 sudo cp target/release/lan-mouse /usr/local/bin/
@@ -176,8 +186,10 @@ sudo cp target/release/lan-mouse /usr/local/bin/
 
 ### Compiling and installing via cargo:
 ```sh
-# will end up in ~/.cargo/bin
-cargo install lan-mouse
+# Build the frontend first so Tauri can embed its assets.
+npm --prefix ui ci
+npm --prefix ui run build
+cargo install --path .
 ```
 
 ### Compiling and installing via nix:
@@ -229,22 +241,20 @@ The `pre-commit` script runs `cargo fmt --all` (and fails if files were modified
 
 ```sh
 # Install dependencies
-brew install libadwaita pkg-config imagemagick
-cargo install cargo-bundle
-# Create the macOS icon file
-scripts/makeicns.sh
-# Create the .app bundle
-cargo bundle
-# Copy all dynamic libraries into the bundle, and update the bundle to find them there
-scripts/copy-macos-dylib.sh
+# Install Xcode Command Line Tools and Node.js LTS first
+npm --prefix ui ci
+npm --prefix ui run tauri:build
 ```
+
+This build path is retained for later work but is currently outside the
+Linux/Windows migration validation scope.
 </details>
 
 <details>
     <summary>Ubuntu and derivatives</summary>
 
 ```sh
-sudo apt install libadwaita-1-dev libgtk-4-dev libx11-dev libxtst-dev libpulse-dev pulseaudio-utils cmake
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libx11-dev libxtst-dev libpulse-dev pulseaudio-utils cmake
 ```
 </details>
 
@@ -252,7 +262,7 @@ sudo apt install libadwaita-1-dev libgtk-4-dev libx11-dev libxtst-dev libpulse-d
     <summary>Arch and derivatives</summary>
 
 ```sh
-sudo pacman -S libadwaita gtk libx11 libxtst libpulse cmake
+sudo pacman -S webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg xdotool libx11 libxtst libpulse cmake
 ```
 </details>
 
@@ -260,7 +270,7 @@ sudo pacman -S libadwaita gtk libx11 libxtst libpulse cmake
     <summary>Fedora and derivatives</summary>
 
 ```sh
-sudo dnf install libadwaita-devel libXtst-devel libX11-devel pulseaudio-libs-devel pulseaudio-utils cmake
+sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel libxdo-devel libXtst-devel libX11-devel pulseaudio-libs-devel pulseaudio-utils cmake
 ```
 </details>
 <details>
@@ -281,66 +291,31 @@ nix develop
 <details>
     <summary>Windows</summary>
 
-- First install [Rust](https://www.rust-lang.org/tools/install).
-
-- Then follow the instructions at [gtk-rs.org](https://gtk-rs.org/gtk4-rs/stable/latest/book/installation_windows.html)
-
-*TLDR:*
-
-Build gtk from source
-
-- The following commands should be run in an **admin power shell** instance:
-```sh
-# install chocolatey
-Set-ExecutionPolicy Bypass -Scope Process -Force; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-
-# install gvsbuild dependencies
-choco install python git msys2 visualstudio2022-workload-vctools
-```
-
-- The following commands should be run in a **regular power shell** instance:
-
-```sh
-# install gvsbuild with python
-python -m pip install --user pipx
-python -m pipx ensurepath
-```
-
-- Relaunch your powershell instance so the changes in the environment are reflected.
-```sh
-pipx install gvsbuild
-
-# build gtk + libadwaita
-gvsbuild build gtk4 libadwaita librsvg adwaita-icon-theme
-```
-
-- **Make sure to add the directory** `C:\gtk-build\gtk\x64\release\bin`
-[**to the `PATH` environment variable**]((https://learn.microsoft.com/en-us/previous-versions/office/developer/sharepoint-2010/ee537574(v=office.14))). Otherwise the project will fail to build.
-
-To avoid building GTK from source, it is possible to disable
-the gtk frontend (see conditional compilation).
+- Install [Rust with the MSVC toolchain](https://www.rust-lang.org/tools/install), [Node.js LTS](https://nodejs.org/), and the Visual Studio C++ Build Tools.
+- Install the Microsoft Edge WebView2 Runtime if it is not already present.
+- Run `npm --prefix ui ci` and then `npm --prefix ui run tauri:build`.
 </details>
 
 ## Usage
 <details>
-    <summary>Gtk Frontend</summary>
+    <summary>Tauri Desktop App</summary>
 
-On Linux, the GTK frontend starts in the system tray when the desktop provides a
-StatusNotifierItem host. Activate the tray icon to open the window; closing the
-window hides it, and the tray menu's `Quit Lan Mouse` action exits the app. If
-the desktop has no tray host, the window opens normally so Lan Mouse remains
-accessible.
+On Linux, the app starts in the system tray when the desktop provides a tray
+host. Activate the tray icon to open the window; closing the window hides it,
+and the tray menu's `Quit Lan Mouse` action exits the app. If the desktop has
+no tray host, the window opens normally so Lan Mouse remains accessible.
 
-On Windows the frontend starts minimized to the tray, where its context menu
-provides `Open Lan Mouse` and `Quit`. On macOS the frontend opens normally and
-remains available from the menu bar item.
+On Windows the app shows its settings window and adds a tray menu with
+`Open Lan Mouse` and `Quit`. On macOS the app remains available from the menu
+bar item.
 
 Clipboard sharing is enabled by default and can be paused from the General
 section. Text, images, and copied files and folders are shared between directly
 connected devices on Windows and Linux, see [Clipboard sharing in this
 fork](#clipboard-sharing-in-this-fork).
-On wlroots Wayland desktops, install `wl-clipboard` so sharing continues while
-the Lan Mouse window is hidden in the tray.
+On Wayland, clipboard monitoring requires a compositor that supports the
+data-control protocol. The watcher remains active while the Lan Mouse window
+is hidden in the tray.
 
 To connect a device you want to control, simply click the `Add` button and enter the hostname
 of the device.
@@ -458,7 +433,7 @@ Where `left` can be either `left`, `right`, `top` or `bottom`.
 
 ### Per-monitor layout
 
-Open **Arrange monitors** from the main window menu to see the local displays and arrange displays from a compatible peer. Local displays start in their operating-system arrangement. Choose a peer and select **Discover displays** to request its output list over the authenticated connection. Remote displays appear as individual tiles; drag a tile to an empty cell to move it. A cell represents one display regardless of its resolution, so crossing between machines enters at the midpoint of the selected display edge instead of matching pixel offsets.
+Open the **Monitor layout** panel to see local displays and arrange displays from a compatible peer. Choose a peer and select **Discover** to request its output list over the authenticated connection. Remote displays appear as individual tiles; use the arrow buttons to move a tile one cell at a time. A cell represents one display regardless of its resolution, so crossing between machines enters at the midpoint of the selected display edge instead of matching pixel offsets.
 
 The layout is saved in the top-level `monitor_grid` section of `config.toml` and synchronized with compatible peers. Disconnected or unplugged displays remain in the saved grid as unavailable and are not used for routing until they appear in a fresh display catalog. The existing per-client `position` setting remains available for peers without monitor-grid support; those peers keep the original left/right/top/bottom behavior.
 
@@ -484,7 +459,7 @@ Per-monitor capture and entry placement are supported on Windows and on Hyprland
 
 ### Keyboard layout when sending to a wlroots computer
 Lan Mouse forwards key *positions*, so the receiving machine decides which character each key
-types. Expand a client in the GTK window and choose **keyboard layout**. The choice is saved for
+types. Expand a client in the Lan Mouse window and choose **keyboard layout**. The choice is saved for
 that remote computer and sent before typing begins. **Automatic (Windows)** follows the active
 input language of the app in focus on the sending computer; it recognizes Spanish (Spain), Spanish
 (Latin America), and Portuguese (Brazil). If Windows is using another layout, or the sender runs
@@ -515,7 +490,7 @@ does not know is logged as an error and the compositor's keymap is used instead.
 only used by the `wlroots` emulation backend.
 
 ## Roadmap
-- [x] Graphical frontend (gtk + libadwaita)
+- [x] Tauri graphical frontend
 - [x] respect xdg-config-home for config file location.
 - [x] IP Address switching
 - [x] Liveness tracking Automatically ungrab mouse when client unreachable

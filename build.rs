@@ -1,13 +1,18 @@
 use shadow_rs::ShadowBuilder;
 
 fn main() {
+    #[cfg(feature = "tauri")]
+    tauri_build::build();
+
     ShadowBuilder::builder()
         .deny_const(Default::default())
         .build()
         .expect("shadow build");
 
-    let unix = cfg!(unix);
-    let macos = cfg!(target_os = "macos");
+    let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let target_family = std::env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default();
+    let unix = target_family.split(',').any(|family| family == "unix");
+    let macos = target_os == "macos";
 
     let layer_shell_capture = cfg!(feature = "layer_shell_capture");
     let libei_capture = cfg!(feature = "libei_capture");

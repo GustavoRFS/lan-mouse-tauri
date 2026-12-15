@@ -5,7 +5,6 @@ members = [
     "input-event",
     "lan-mouse-ipc",
     "lan-mouse-cli",
-    "lan-mouse-gtk",
     "lan-mouse-proto",
     "lan-mouse-transfer",
     "lan-mouse-audio",
@@ -15,6 +14,7 @@ members = [
 name = "lan-mouse"
 description = "Software KVM Switch / mouse & keyboard sharing software for Local Area Networks"
 version = "0.11.0"
+rust-version = "1.90"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/feschber/lan-mouse"
@@ -27,6 +27,7 @@ panic = "abort"
 
 [build-dependencies]
 shadow-rs = "1.2.0"
+tauri-build = { version = "2", optional = true }
 
 [dependencies]
 input-event = { path = "input-event", version = "0.4.0" }
@@ -34,7 +35,12 @@ input-emulation = { path = "input-emulation", version = "0.4.0", default-feature
 input-capture = { path = "input-capture", version = "0.4.0", default-features = false }
 lan-mouse-cli = { path = "lan-mouse-cli", version = "0.3.0" }
 lan-mouse-audio = { path = "lan-mouse-audio", version = "0.1.0" }
-lan-mouse-gtk = { path = "lan-mouse-gtk", version = "0.3.0", optional = true }
+hostname = "0.4.0"
+tauri = { version = "2", features = ["tray-icon"], optional = true }
+tauri-plugin-notification = { version = "2", optional = true }
+clipboard-rs = { version = "0.3.5", features = ["image", "wayland"], optional = true }
+tempfile = { version = "3.10.1", optional = true }
+url = { version = "2.5", optional = true }
 lan-mouse-ipc = { path = "lan-mouse-ipc", version = "0.5.0" }
 lan-mouse-proto = { path = "lan-mouse-proto", version = "0.5.0" }
 lan-mouse-transfer = { path = "lan-mouse-transfer", version = "0.1.0" }
@@ -56,6 +62,7 @@ tokio = { version = "1.32.0", features = [
     "rt",
     "sync",
     "signal",
+    "time",
 ] }
 futures = "0.3.28"
 clap = { version = "4.4.11", features = ["derive"] }
@@ -83,13 +90,25 @@ windows = { version = "0.61.2", features = [
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
+    "Win32_System_Com",
+    "Win32_System_Com_Marshal",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_UI_Shell",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+windows-core = { version = "0.61.2", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+async-channel = { version = "2.1.1", optional = true }
+gtk = { version = "0.18.2", optional = true }
 
 [features]
 default = [
-    "gtk",
+    "tauri",
     "layer_shell_capture",
     "x11_capture",
     "libei_capture",
@@ -98,7 +117,17 @@ default = [
     "rdp_emulation",
     "x11_emulation",
 ]
-gtk = ["dep:lan-mouse-gtk"]
+tauri = [
+    "dep:tauri",
+    "dep:tauri-build",
+    "dep:tauri-plugin-notification",
+    "dep:clipboard-rs",
+    "dep:async-channel",
+    "dep:tempfile",
+    "dep:url",
+    "dep:windows-core",
+    "dep:gtk",
+]
 layer_shell_capture = ["input-capture/layer_shell"]
 x11_capture = ["input-capture/x11"]
 libei_capture = ["input-event/libei", "input-capture/libei"]
@@ -106,14 +135,4 @@ libei_emulation = ["input-event/libei", "input-emulation/libei"]
 wlroots_emulation = ["input-emulation/wlroots"]
 x11_emulation = ["input-emulation/x11"]
 rdp_emulation = ["input-emulation/remote_desktop_portal"]
-
-[package.metadata.bundle]
-name = "Lan Mouse"
-icon = ["target/icon.icns", "lan-mouse-gtk/resources/de.feschber.LanMouse.svg"]
-identifier = "de.feschber.LanMouse"
-deb_depends = [ "libadwaita-1-0" ]
-resources = ["target/menubar-template.png"]
-
-[package.metadata.bundle.osx]
-info_plist_exts = ["build-aux/macos-lsui-element.plist"]
 

@@ -3,12 +3,14 @@
   rustPlatform,
   lib,
   pkg-config,
+  nodejs_24,
   libX11,
-  gtk4,
-  libadwaita,
+  webkitgtk_4_1,
+  libayatana-appindicator,
   libXtst,
   libxkbcommon,
-  wrapGAppsHook4,
+  libpulseaudio,
+  wrapGAppsHook3,
   librsvg,
   git,
 }:
@@ -23,19 +25,21 @@ rustPlatform.buildRustPackage {
 
   nativeBuildInputs = [
     pkg-config
-    wrapGAppsHook4
+    nodejs_24
+    wrapGAppsHook3
     git
   ];
 
   buildInputs = [
-    gtk4
-    libadwaita
     librsvg
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     libX11
     libXtst
     libxkbcommon
+    libpulseaudio
+    webkitgtk_4_1
+    libayatana-appindicator
   ];
 
   src = builtins.path {
@@ -45,12 +49,17 @@ rustPlatform.buildRustPackage {
 
   cargoLock.lockFile = ../Cargo.lock;
 
+  preBuild = ''
+    npm ci --prefix ui
+    npm --prefix ui run build
+  '';
+
   # Set Environment Variables
   RUST_BACKTRACE = "full";
 
   postInstall = ''
     install -Dm444 *.desktop -t $out/share/applications
-    install -Dm444 lan-mouse-gtk/resources/*.svg -t $out/share/icons/hicolor/scalable/apps
+    install -Dm444 icons/lan-mouse.svg $out/share/icons/hicolor/scalable/apps/de.feschber.LanMouse.svg
   '';
 
   meta = with lib; {
