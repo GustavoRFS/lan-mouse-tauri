@@ -51,7 +51,7 @@ pub fn setup(app: &mut App) -> tauri::Result<bool> {
 
 #[cfg(target_os = "linux")]
 fn status_notifier_host_available() -> bool {
-    use gtk::{gio, gio::prelude::*, glib::prelude::*};
+    use gtk::{gio, gio::prelude::*};
 
     let connection = match gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>) {
         Ok(connection) => connection,
