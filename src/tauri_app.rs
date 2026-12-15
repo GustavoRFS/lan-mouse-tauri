@@ -68,6 +68,29 @@ pub fn local_hostname() -> Result<String, String> {
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+pub fn updater_supported() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var_os("APPIMAGE").is_some()
+    }
+    #[cfg(windows)]
+    {
+        std::env::current_exe()
+            .ok()
+            .and_then(|executable| {
+                executable
+                    .parent()
+                    .map(|directory| directory.join("uninstall.exe"))
+            })
+            .is_some_and(|uninstaller| uninstaller.is_file())
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        false
+    }
+}
+
 #[cfg(target_os = "macos")]
 #[tauri::command]
 pub fn macos_accessibility_granted() -> bool {
@@ -90,11 +113,15 @@ pub fn restart_after_accessibility_grant(app: tauri::AppHandle) -> Result<(), St
 
 /// Start Tauri and either host a service or attach to an existing daemon.
 pub fn run(config: Config) -> Result<(), tauri::Error> {
-    let builder = tauri::Builder::default().plugin(tauri_plugin_notification::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "macos")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         send_frontend_request,
         local_hostname,
+        updater_supported,
         macos_accessibility_granted,
         open_macos_accessibility_settings,
         restart_after_accessibility_grant
@@ -102,7 +129,8 @@ pub fn run(config: Config) -> Result<(), tauri::Error> {
     #[cfg(not(target_os = "macos"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         send_frontend_request,
-        local_hostname
+        local_hostname,
+        updater_supported
     ]);
 
     let app = builder

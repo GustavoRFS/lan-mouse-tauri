@@ -13,14 +13,46 @@ on:
         required: false
         default: ''
 
+permissions:
+  contents: write
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  validate-release:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - name: Validate release version
+      env:
+        RELEASE_TAG: ${{ github.ref_name }}
+        IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+      run: |
+        python3 - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+        import tomllib
+
+        tauri_version = json.loads(Path("tauri.conf.json").read_text())["version"]
+        cargo_version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+        ui_version = json.loads(Path("ui/package.json").read_text())["version"]
+        versions = {"tauri.conf.json": tauri_version, "Cargo.toml": cargo_version, "ui/package.json": ui_version}
+        if len(set(versions.values())) != 1:
+            raise SystemExit(f"Application versions must match: {versions}")
+        if os.environ["IS_TAG"] == "true":
+            tag_version = os.environ["RELEASE_TAG"].removeprefix("v")
+            if tauri_version != tag_version:
+                raise SystemExit(f"Release tag v{tag_version} does not match app version {tauri_version}")
+        PY
+
   linux-release-build:
+    needs: validate-release
     runs-on: ubuntu-22.04
     steps:
     - uses: actions/checkout@v6
+    - uses: dtolnay/rust-toolchain@stable
     - uses: actions/setup-node@v4
       with:
         node-version: 24
@@ -33,22 +65,33 @@ jobs:
         sudo apt-get update
         sudo apt-get install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libx11-dev libxtst-dev
     - name: Release Build
+      env:
+        TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       run: |
         npm --prefix ui run tauri:build -- --bundles deb,appimage
         cp target/release/lan-mouse lan-mouse-linux-x86_64
+        image="$(find target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+        test -n "$image"
+        test -s "$image.sig"
+        cp "$image" lan-mouse-linux-x86_64.AppImage
+        cp "$image.sig" lan-mouse-linux-x86_64.AppImage.sig
     - name: Upload build artifact
       uses: actions/upload-artifact@v6
       with:
         name: lan-mouse-linux-x86_64
         path: |
           lan-mouse-linux-x86_64
+          lan-mouse-linux-x86_64.AppImage
+          lan-mouse-linux-x86_64.AppImage.sig
           target/release/bundle/deb/*.deb
           target/release/bundle/appimage/*.AppImage
 
   linux-arm64-release-build:
+    needs: validate-release
     runs-on: ubuntu-22.04-arm
     steps:
     - uses: actions/checkout@v6
+    - uses: dtolnay/rust-toolchain@stable
     - uses: actions/setup-node@v4
       with:
         node-version: 24
@@ -61,22 +104,33 @@ jobs:
         sudo apt-get update
         sudo apt-get install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libx11-dev libxtst-dev
     - name: Release Build
+      env:
+        TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       run: |
         npm --prefix ui run tauri:build -- --bundles deb,appimage
         cp target/release/lan-mouse lan-mouse-linux-arm64
+        image="$(find target/release/bundle/appimage -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+        test -n "$image"
+        test -s "$image.sig"
+        cp "$image" lan-mouse-linux-aarch64.AppImage
+        cp "$image.sig" lan-mouse-linux-aarch64.AppImage.sig
     - name: Upload build artifact
       uses: actions/upload-artifact@v6
       with:
         name: lan-mouse-linux-arm64
         path: |
           lan-mouse-linux-arm64
+          lan-mouse-linux-aarch64.AppImage
+          lan-mouse-linux-aarch64.AppImage.sig
           target/release/bundle/deb/*.deb
           target/release/bundle/appimage/*.AppImage
 
   windows-release-build:
+    needs: validate-release
     runs-on: windows-latest
     steps:
     - uses: actions/checkout@v6
+    - uses: dtolnay/rust-toolchain@stable
     - uses: actions/setup-node@v4
       with:
         node-version: 24
@@ -85,7 +139,18 @@ jobs:
     - name: Install UI dependencies
       run: npm ci --prefix ui
     - name: Release Build
+      env:
+        TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       run: npm --prefix ui run tauri:build -- --bundles nsis,msi
+    - name: Prepare signed updater installer
+      shell: pwsh
+      run: |
+        $installer = Get-ChildItem -Path "target\release\bundle\nsis" -Filter "*.exe" -File | Select-Object -First 1
+        if (-not $installer) { throw "NSIS installer was not produced" }
+        $signature = "$($installer.FullName).sig"
+        if (-not (Test-Path -LiteralPath $signature)) { throw "NSIS updater signature was not produced" }
+        Copy-Item -LiteralPath $installer.FullName -Destination "lan-mouse-windows-x86_64-setup.exe"
+        Copy-Item -LiteralPath $signature -Destination "lan-mouse-windows-x86_64-setup.exe.sig"
     - name: Create Archive
       run: |
         mkdir "lan-mouse-windows"
@@ -97,35 +162,68 @@ jobs:
         name: lan-mouse-windows-x86_64
         path: |
           lan-mouse-windows-x86_64.zip
+          lan-mouse-windows-x86_64-setup.exe
+          lan-mouse-windows-x86_64-setup.exe.sig
           target/release/bundle/nsis/*.exe
           target/release/bundle/msi/*.msi
 
   release:
     name: "Release"
-    needs: [windows-release-build, linux-release-build, linux-arm64-release-build]
+    needs: [validate-release, windows-release-build, linux-release-build, linux-arm64-release-build]
     runs-on: "ubuntu-latest"
     steps:
     - name: Download build artifacts
       uses: actions/download-artifact@v4
-    - name: Get short SHA
+    - name: Get release metadata
       id: vars
-      run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      env:
+        RELEASE_NAME: ${{ github.event.inputs.name || github.ref_name }}
+      run: |
+        short_sha="${GITHUB_SHA::7}"
+        if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          release_tag="$GITHUB_REF_NAME"
+        else
+          release_tag="${RELEASE_NAME}-${short_sha}"
+        fi
+        if [[ "$release_tag" =~ [^A-Za-z0-9._-] ]]; then
+          echo "Release tags may only contain letters, numbers, dots, underscores, and hyphens" >&2
+          exit 1
+        fi
+        echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+        echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+    - name: Generate updater manifest
+      env:
+        RELEASE_TAG: ${{ steps.vars.outputs.release_tag }}
+      run: |
+        python3 scripts/generate_updater_manifest.py \
+          --repository "$GITHUB_REPOSITORY" \
+          --tag "$RELEASE_TAG" \
+          --artifact-root . \
+          --config tauri.conf.json \
+          --output latest.json
     - name: Create Pre-Release
       if: ${{ !startsWith(github.ref, 'refs/tags/') }}
       uses: softprops/action-gh-release@v2
       with:
         token: ${{ secrets.GITHUB_TOKEN }}
-        tag_name: ${{ format('{0}-{1}', github.event.inputs.name || github.ref_name, steps.vars.outputs.short_sha) }}
-        name: ${{ format('{0}-{1}', github.event.inputs.name || github.ref_name, steps.vars.outputs.short_sha) }}
+        tag_name: ${{ steps.vars.outputs.release_tag }}
+        name: ${{ steps.vars.outputs.release_tag }}
         prerelease: true
         generate_release_notes: true
         files: |
+          latest.json
           lan-mouse-linux-x86_64/lan-mouse-linux-x86_64
+          lan-mouse-linux-x86_64/lan-mouse-linux-x86_64.AppImage
+          lan-mouse-linux-x86_64/lan-mouse-linux-x86_64.AppImage.sig
           lan-mouse-linux-x86_64/target/release/bundle/deb/*.deb
           lan-mouse-linux-x86_64/target/release/bundle/appimage/*.AppImage
           lan-mouse-linux-arm64/lan-mouse-linux-arm64
+          lan-mouse-linux-arm64/lan-mouse-linux-aarch64.AppImage
+          lan-mouse-linux-arm64/lan-mouse-linux-aarch64.AppImage.sig
           lan-mouse-linux-arm64/target/release/bundle/deb/*.deb
           lan-mouse-linux-arm64/target/release/bundle/appimage/*.AppImage
+          lan-mouse-windows-x86_64/lan-mouse-windows-x86_64-setup.exe
+          lan-mouse-windows-x86_64/lan-mouse-windows-x86_64-setup.exe.sig
           lan-mouse-windows-x86_64/target/release/bundle/nsis/*.exe
           lan-mouse-windows-x86_64/target/release/bundle/msi/*.msi
           lan-mouse-windows-x86_64/lan-mouse-windows-x86_64.zip
@@ -137,12 +235,19 @@ jobs:
         name: ${{ github.ref_name }}
         generate_release_notes: true
         files: |
+          latest.json
           lan-mouse-linux-x86_64/lan-mouse-linux-x86_64
+          lan-mouse-linux-x86_64/lan-mouse-linux-x86_64.AppImage
+          lan-mouse-linux-x86_64/lan-mouse-linux-x86_64.AppImage.sig
           lan-mouse-linux-x86_64/target/release/bundle/deb/*.deb
           lan-mouse-linux-x86_64/target/release/bundle/appimage/*.AppImage
           lan-mouse-linux-arm64/lan-mouse-linux-arm64
+          lan-mouse-linux-arm64/lan-mouse-linux-aarch64.AppImage
+          lan-mouse-linux-arm64/lan-mouse-linux-aarch64.AppImage.sig
           lan-mouse-linux-arm64/target/release/bundle/deb/*.deb
           lan-mouse-linux-arm64/target/release/bundle/appimage/*.AppImage
+          lan-mouse-windows-x86_64/lan-mouse-windows-x86_64-setup.exe
+          lan-mouse-windows-x86_64/lan-mouse-windows-x86_64-setup.exe.sig
           lan-mouse-windows-x86_64/target/release/bundle/nsis/*.exe
           lan-mouse-windows-x86_64/target/release/bundle/msi/*.msi
           lan-mouse-windows-x86_64/lan-mouse-windows-x86_64.zip

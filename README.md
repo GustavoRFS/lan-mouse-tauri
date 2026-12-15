@@ -145,8 +145,8 @@ winget install lan-mouse
 
 First make sure to [install the necessary dependencies](#installing-dependencies-for-development--compiling-from-source).
 
-Precompiled release binaries for Windows and Linux are available in the [releases section](https://github.com/feschber/lan-mouse/releases). macOS Tauri bundles are paused during this migration pass; see the [migration status](docs/tauri-migration-status.md).
-Windows releases include NSIS and MSI installers. The portable zip contains the executable; the WebView2 runtime must be installed separately when it is not already present. For other operating systems see [Installing Dependencies](#installing-dependencies-for-development--compiling-from-source).
+Precompiled release binaries for Windows and Linux are available in the [Lan Mouse Tauri releases](https://github.com/GustavoRFS/lan-mouse-tauri/releases). macOS Tauri bundles are paused during this migration pass; see the [migration status](docs/tauri-migration-status.md).
+Windows releases include NSIS and MSI installers. The portable zip contains the executable; the WebView2 runtime must be installed separately when it is not already present. Signed Tauri builds can check for updates from GitHub Releases in General settings; supported update packages and release steps are documented in [Tauri updates](docs/tauri-updates.md). For other operating systems see [Installing Dependencies](#installing-dependencies-for-development--compiling-from-source).
 
 Alternatively, build the desktop app from source (see below). The Rust-only daemon can still be built with `--no-default-features`.
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 import { sendRequest } from "../lib/lanMouse";
 import type { FrontendState } from "../state/frontendState";
+import { UpdatePanel } from "./UpdatePanel";
 
 interface Props { state: FrontendState; hostname: string }
 
@@ -38,6 +39,7 @@ export function GeneralSettings({ state, hostname }: Props) {
         <div className="field-block fingerprint-field"><label>Device fingerprint</label><button className="copy-value fingerprint-value" onClick={() => void copy(state.publicKeyFingerprint)} disabled={!state.publicKeyFingerprint}><span>{state.publicKeyFingerprint || "Waiting for certificate…"}</span><span className="copy-icon">Copy</span></button></div>
         <label className="toggle-row clipboard-toggle"><span><strong>Share clipboard</strong><small>Synchronize copied items with trusted devices</small></span><input type="checkbox" checked={state.clipboardSharing ?? false} disabled={state.clipboardSharing === null} onChange={(event) => void sendRequest({ SetClipboardSharing: event.currentTarget.checked })} /></label>
         <div className="notification-setting"><span><strong>Desktop notifications</strong><small>{notificationsAllowed ? "Notifications are enabled" : "Show connection and transfer alerts outside this window"}</small></span>{!notificationsAllowed && <button className="button subtle" onClick={() => void requestPermission().then((permission) => setNotificationsAllowed(permission === "granted"))}>Enable</button>}</div>
+        <UpdatePanel />
       </div>
     </section>
   );
