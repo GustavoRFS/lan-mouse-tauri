@@ -145,7 +145,7 @@ impl MonitorGrid {
                     .any(|entry| entry.position == candidate.position)
                     || reserved_positions.contains(&candidate.position)
                 {
-                    candidate.position.x = candidate.position.x.saturating_add(1);
+                    candidate.position.x = candidate.position.x.wrapping_add(1);
                 }
             }
             entries.push(candidate);
