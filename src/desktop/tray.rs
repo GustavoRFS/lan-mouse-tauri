@@ -1,5 +1,5 @@
 use tauri::{
-    App, Manager,
+    App, Emitter, Manager,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -14,9 +14,16 @@ pub fn setup(app: &mut App) -> tauri::Result<bool> {
     }
 
     let open = MenuItem::with_id(app, "open", "Open Lan Mouse", true, None::<&str>)?;
+    let updates = MenuItem::with_id(
+        app,
+        "check-updates",
+        "Check for updates…",
+        crate::tauri_app::updater_supported(),
+        None::<&str>,
+    )?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Lan Mouse", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &updates, &separator, &quit])?;
     let icon = app
         .default_window_icon()
         .cloned()
@@ -30,6 +37,12 @@ pub fn setup(app: &mut App) -> tauri::Result<bool> {
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_window(app),
+            "check-updates" => {
+                show_window(app);
+                if let Err(error) = app.emit_to("main", "tray-check-updates", ()) {
+                    log::warn!("could not open the update panel: {error}");
+                }
+            }
             "quit" => app.exit(0),
             _ => {}
         })

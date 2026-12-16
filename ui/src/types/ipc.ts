@@ -36,6 +36,7 @@ export interface ClientConfig {
   cmd: string | null;
   leave_cmd: string | null;
   keyboard_layout: string | null;
+  switch_shortcut: string | null;
   audio: AudioConfig;
 }
 
@@ -112,6 +113,8 @@ export type FrontendEvent =
   | { ClipboardImageUpdate: { update_id: number[]; png_base64: string } }
   | { ClipboardFileOffer: { update_id: number[]; offer: RemoteFileOffer } }
   | { MonitorGridUpdated: MonitorGrid }
+  | { MonitorGridEnabled: boolean }
+  | { NextScreenShortcut: string | null }
   | { LocalMonitorCatalog: MonitorDescriptor[] }
   | { RemoteMonitorCatalog: { owner_fingerprint: string; monitors: MonitorDescriptor[] } }
   | { AudioDevices: AudioDevice[] }
@@ -144,4 +147,7 @@ export type FrontendRequest =
   | { ClipboardImage: string }
   | { ClipboardFiles: string[] }
   | { DiscoverMonitors: ClientHandle }
-  | { UpdateMonitorGrid: MonitorGrid };
+  | { UpdateMonitorGrid: MonitorGrid }
+  | { SetMonitorGridEnabled: boolean }
+  | { SetNextScreenShortcut: string | null }
+  | { SetClientSwitchShortcut: [ClientHandle, string | null] };

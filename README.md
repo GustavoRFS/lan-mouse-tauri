@@ -435,7 +435,18 @@ Where `left` can be either `left`, `right`, `top` or `bottom`.
 
 Open the **Monitor layout** panel to see local displays and arrange displays from a compatible peer. Choose a peer and select **Discover** to request its output list over the authenticated connection. Remote displays appear as individual tiles; use the arrow buttons to move a tile one cell at a time. A cell represents one display regardless of its resolution, so crossing between machines enters at the midpoint of the selected display edge instead of matching pixel offsets.
 
-The layout is saved in the top-level `monitor_grid` section of `config.toml` and synchronized with compatible peers. Disconnected or unplugged displays remain in the saved grid as unavailable and are not used for routing until they appear in a fresh display catalog. The existing per-client `position` setting remains available for peers without monitor-grid support; those peers keep the original left/right/top/bottom behavior.
+The layout is saved in the top-level `monitor_grid` section of `config.toml` and synchronized with compatible peers. Local layout entries follow the current display catalog and keep their positions while their display IDs are present. Remote displays can keep their saved positions while unavailable and are skipped during routing. Peers without monitor grid support use their configured screen edge.
+
+Turn off **Arrange monitors** in **General** to use each peer's screen edge without restarting the app. The saved layout is available when you turn it back on.
+
+The default global shortcut to cycle through enabled computers is
+`Ctrl+Alt+Right`. Change or clear it in **General**, or set a shortcut for a
+specific computer in its connection settings. Shortcut switching uses Windows
+capture or a Linux compositor that provides the Wayland virtual pointer
+protocol. Linux shortcut registration also depends on the desktop session's
+global shortcut support.
+If the desktop is forwarding keyboard input to a peer, use the release
+binding to return to this computer before using a global shortcut.
 
 The editor writes entries in this form; fingerprints and monitor IDs come from the authenticated peer and its display catalog:
 

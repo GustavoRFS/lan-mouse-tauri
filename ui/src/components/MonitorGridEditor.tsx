@@ -30,7 +30,7 @@ export function MonitorGridEditor({ state }: Props) {
   }, [selectedHandle, state.clients]);
 
   useEffect(() => {
-    if (!state.monitorGrid || !owner) return;
+    if (!state.monitorGridEnabled || !state.monitorGrid || !owner) return;
     const entries = [...state.monitorGrid.entries];
     let changed = false;
     for (const monitor of state.localMonitorCatalog) {
@@ -52,7 +52,7 @@ export function MonitorGridEditor({ state }: Props) {
       setMessage("Adding discovered displays to the saved layout…");
       void sendRequest({ UpdateMonitorGrid: { ...state.monitorGrid, revision: state.monitorGrid.revision + 1, origin_fingerprint: owner, entries } });
     }
-  }, [state.monitorGrid, state.localMonitorCatalog, state.remoteMonitorCatalogs, owner]);
+  }, [state.monitorGridEnabled, state.monitorGrid, state.localMonitorCatalog, state.remoteMonitorCatalogs, owner]);
 
   const displayByOwner = useMemo(() => {
     const map = new Map<string, Map<string, MonitorDescriptor>>();
@@ -143,6 +143,15 @@ export function MonitorGridEditor({ state }: Props) {
 
   const selectedPeer = peers.find((peer) => peer.handle === selectedHandle);
   const grid = state.monitorGrid;
+
+  if (!state.monitorGridEnabled) {
+    return (
+      <section className="surface monitor-panel">
+        <div className="panel-heading"><div><p className="eyebrow">DISPLAY ROUTING</p><h2>Monitor layout</h2></div></div>
+        <p className="monitor-routing-notice">Monitor grid routing is off. Pointer switching uses each computer’s configured screen edge.</p>
+      </section>
+    );
+  }
 
   return (
     <section className="surface monitor-panel">

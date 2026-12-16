@@ -109,6 +109,17 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: #2caf91; curso
 .field-hint { color: #8795a5; font-size: 9px; }
 .field-error { color: #f2a1aa; font-size: 9px; }
 .clipboard-toggle { margin-top: 3px; padding-top: 12px; border-top: 1px solid #2c3947; }
+.setting-divider { padding-top: 12px; border-top: 1px solid #2c3947; }
+.shortcut-setting { display: grid; gap: 7px; padding-top: 12px; border-top: 1px solid #2c3947; }
+.shortcut-setting > div:first-child { display: grid; gap: 4px; }
+.shortcut-setting strong { color: #d4dde7; font-size: 10px; font-weight: 600; }
+.shortcut-setting small { color: var(--muted); font-size: 9px; }
+.shortcut-setting .field-hint { color: #8795a5; }
+.shortcut-recorder { display: flex; min-width: 0; align-items: center; gap: 7px; }
+.shortcut-recorder input { flex: 1; width: 100%; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid #344355; border-radius: 8px; outline: none; background: #101923; color: #e4ebf2; font-size: 10px; }
+.shortcut-recorder input:focus { border-color: #41b89f; box-shadow: 0 0 0 2px #38b69b24; }
+.shortcut-recorder input::placeholder { color: #68788b; }
+.peer-shortcut-setting { padding-top: 0; border-top: 0; }
 .clipboard-toggle strong { font-size: 10px; }
 .notification-setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid #2c3947; }
 .notification-setting > span { display: grid; gap: 4px; }
@@ -139,6 +150,7 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: #2caf91; curso
 .monitor-panel { padding-bottom: 14px; }
 .monitor-controls { display: flex; align-items: end; gap: 9px; padding: 0 16px 13px; }
 .monitor-controls .field-block { flex: 1; }
+.monitor-routing-notice { margin: 0 16px 12px; padding: 9px 11px; border: 1px solid #664d35; border-radius: 8px; background: #2b251e; color: #edc474; font-size: 9px; line-height: 1.5; }
 .monitor-empty { display: grid; justify-items: center; gap: 10px; padding: 28px 18px; border-top: 1px solid #293747; text-align: center; }
 .monitor-empty p { margin: 0; color: #9aa7b6; font-size: 10px; }
 .monitor-grid-visual { display: grid; grid-auto-columns: minmax(125px, 1fr); grid-auto-flow: row; gap: 8px; min-height: 110px; overflow: auto; padding: 16px; border-top: 1px solid #293747; background-image: radial-gradient(#334251 1px, transparent 1px); background-size: 14px 14px; }

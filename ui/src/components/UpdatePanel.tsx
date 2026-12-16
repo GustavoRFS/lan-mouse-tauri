@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 
@@ -8,6 +9,8 @@ export function UpdatePanel() {
   const [update, setUpdate] = useState<Update | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const panel = useRef<HTMLDivElement>(null);
+  const operationInProgress = useRef(false);
 
   useEffect(() => {
     void invoke<boolean>("updater_supported").then(setSupported).catch((error: unknown) => {
@@ -16,6 +19,8 @@ export function UpdatePanel() {
   }, []);
 
   const checkForUpdates = async () => {
+    if (operationInProgress.current) return;
+    operationInProgress.current = true;
     setBusy(true);
     setMessage("Checking for updates…");
     try {
@@ -31,12 +36,14 @@ export function UpdatePanel() {
     } catch (error) {
       setMessage(`Could not check for updates: ${String(error)}`);
     } finally {
+      operationInProgress.current = false;
       setBusy(false);
     }
   };
 
   const installUpdate = async () => {
-    if (!update) return;
+    if (!update || operationInProgress.current) return;
+    operationInProgress.current = true;
     setBusy(true);
     setMessage("Preparing update…");
     try {
@@ -62,12 +69,25 @@ export function UpdatePanel() {
       await relaunch();
     } catch (error) {
       setMessage(`Could not install the update: ${String(error)}`);
+    } finally {
+      operationInProgress.current = false;
       setBusy(false);
     }
   };
 
+  const checkFromTray = useEffectEvent(() => {
+    panel.current?.focus();
+    if (supported) void checkForUpdates();
+  });
+
+  useEffect(() => {
+    const listener = listen("tray-check-updates", () => checkFromTray());
+    void listener.catch((error: unknown) => console.warn("Could not listen for update checks from the tray", error));
+    return () => { void listener.then((unlisten) => unlisten(), () => {}); };
+  }, []);
+
   return (
-    <div className="update-setting" aria-live="polite">
+    <div ref={panel} className="update-setting" tabIndex={-1} aria-live="polite">
       <div className="update-copy">
         <strong>Software updates</strong>
         <small>{supported ? message || "Check GitHub Releases for a signed update." : "In-app updates are available for AppImage and Windows NSIS installs."}</small>

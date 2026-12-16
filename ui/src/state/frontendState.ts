@@ -38,6 +38,8 @@ export interface FrontendState {
   audioDevices: AudioDevice[];
   audioPeerStatus: Record<ClientHandle, AudioPeerStatus>;
   monitorGrid: MonitorGrid | null;
+  monitorGridEnabled: boolean;
+  nextScreenShortcut: string | null;
   localMonitorCatalog: MonitorDescriptor[];
   remoteMonitorCatalogs: Record<string, MonitorDescriptor[]>;
   clipboardText: { update_id: number[]; text: string } | null;
@@ -65,6 +67,8 @@ export const initialFrontendState: FrontendState = {
   audioDevices: [],
   audioPeerStatus: {},
   monitorGrid: null,
+  monitorGridEnabled: true,
+  nextScreenShortcut: "Ctrl+Alt+Right",
   localMonitorCatalog: [],
   remoteMonitorCatalogs: {},
   clipboardText: null,
@@ -170,6 +174,8 @@ export function reduceFrontendState(state: FrontendState, action: FrontendAction
   if ("ClipboardImageUpdate" in event) return { ...connected, clipboardImage: event.ClipboardImageUpdate };
   if ("ClipboardFileOffer" in event) return { ...connected, clipboardFiles: event.ClipboardFileOffer };
   if ("MonitorGridUpdated" in event) return { ...connected, monitorGrid: event.MonitorGridUpdated };
+  if ("MonitorGridEnabled" in event) return { ...connected, monitorGridEnabled: event.MonitorGridEnabled };
+  if ("NextScreenShortcut" in event) return { ...connected, nextScreenShortcut: event.NextScreenShortcut };
   if ("LocalMonitorCatalog" in event) return { ...connected, localMonitorCatalog: event.LocalMonitorCatalog };
   if ("RemoteMonitorCatalog" in event) {
     return {

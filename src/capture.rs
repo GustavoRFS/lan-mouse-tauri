@@ -121,6 +121,8 @@ pub(crate) enum CaptureType {
 enum CaptureRequest {
     /// capture must release the mouse
     Release,
+    /// activate the selected peer as if its edge had been crossed
+    JumpTo(CaptureHandle),
     /// add a capture client
     Create(CaptureHandle, Vec<CapturePoint>, CaptureType),
     /// destory a capture client
@@ -274,6 +276,12 @@ impl Capture {
             .expect("channel closed");
     }
 
+    pub(crate) fn jump_to(&self, handle: CaptureHandle) {
+        self.request_tx
+            .send(CaptureRequest::JumpTo(handle))
+            .expect("channel closed");
+    }
+
     pub(crate) async fn event(&mut self) -> ICaptureEvent {
         tokio::select! {
             event = self.event_rx.recv() => event.expect("channel closed"),
@@ -372,12 +380,11 @@ impl CaptureTask {
             .any(|(_, points, t)| points.contains(point) && *t == CaptureType::Default)
     }
 
-    fn get_type(&self, handle: CaptureHandle) -> CaptureType {
+    fn get_type(&self, handle: CaptureHandle) -> Option<CaptureType> {
         self.captures
             .iter()
             .find(|(h, ..)| *h == handle)
-            .expect("no such capture")
-            .2
+            .map(|(_, _, capture_type)| *capture_type)
     }
 
     async fn run(mut self) {
@@ -392,6 +399,9 @@ impl CaptureTask {
                         CaptureRequest::Create(h, p, t) => self.add_capture(h, p, t),
                         CaptureRequest::Destroy(h) => self.remove_capture(h),
                         CaptureRequest::Release => { /* nothing to do */ }
+                        CaptureRequest::JumpTo(_) => {
+                            log::debug!("ignoring screen shortcut while input capture is unavailable");
+                        }
                         CaptureRequest::SetReleaseBind(bind) => {
                             self.release_bind.borrow_mut().clone_from(&bind);
                         }
@@ -584,6 +594,27 @@ impl CaptureTask {
                 e = self.request_rx.recv() => match e.expect("channel closed") {
                     CaptureRequest::Reenable => { /* already active */ },
                     CaptureRequest::Release => self.release_capture(capture).await?,
+                    CaptureRequest::JumpTo(handle) => {
+                        if self.active_client == Some(handle) {
+                            continue;
+                        }
+                        let point = self
+                            .captures
+                            .iter()
+                            .find(|(capture_handle, _, capture_type)| {
+                                *capture_handle == handle && *capture_type == CaptureType::Default
+                            })
+                            .and_then(|(_, points, _)| points.first())
+                            .cloned();
+                        let Some(point) = point else {
+                            log::debug!("no screen edge registered for shortcut target {handle}");
+                            continue;
+                        };
+                        self.release_capture(capture).await?;
+                        if let Err(error) = capture.jump_to(&point).await {
+                            log::warn!("could not switch to device {handle} from shortcut: {error}");
+                        }
+                    }
                     CaptureRequest::Create(h, p, t) => {
                         self.add_capture(h, p.clone(), t);
                         capture.create(h, p).await?;
@@ -650,6 +681,14 @@ impl CaptureTask {
             return self.release_capture(capture).await;
         }
 
+        let Some(capture_type) = self.get_type(handle) else {
+            log::debug!("ignoring event for removed capture {handle}");
+            if self.active_client == Some(handle) {
+                self.release_capture(capture).await?;
+            }
+            return Ok(());
+        };
+
         if event == CaptureEvent::Begin {
             self.event_tx
                 .send(ICaptureEvent::CaptureBegin(handle))
@@ -657,7 +696,7 @@ impl CaptureTask {
         }
 
         // enter only capture (for incoming connections)
-        if self.get_type(handle) == CaptureType::EnterOnly {
+        if capture_type == CaptureType::EnterOnly {
             // if there is no active outgoing connection at the current capture,
             // we release the capture
             if !self.is_default_capture_at(&point) {
