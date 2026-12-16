@@ -437,6 +437,15 @@ Open the **Monitor layout** panel to see local displays and arrange displays fro
 
 The layout is saved in the top-level `monitor_grid` section of `config.toml` and synchronized with compatible peers. Disconnected or unplugged displays remain in the saved grid as unavailable and are not used for routing until they appear in a fresh display catalog. The existing per-client `position` setting remains available for peers without monitor-grid support; those peers keep the original left/right/top/bottom behavior.
 
+Turn off **Arrange monitors** in **General** to use each peer's screen edge without restarting the app. The saved layout is available when you turn it back on.
+
+The default global shortcut to cycle through enabled computers is
+`Ctrl+Alt+Right`. Change or clear it in **General**, or set a shortcut for a
+specific computer in its connection settings. Shortcut switching uses Windows
+capture or a Linux compositor that provides the Wayland virtual pointer
+protocol. Linux shortcut registration also depends on the desktop session's
+global shortcut support.
+
 The editor writes entries in this form; fingerprints and monitor IDs come from the authenticated peer and its display catalog:
 
 ```toml

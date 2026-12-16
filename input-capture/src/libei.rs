@@ -76,13 +76,20 @@ enum LibeiNotifyEvent {
     Destroy(Position),
 }
 
+#[derive(Default)]
+struct CaptureRelease {
+    requested: Notify,
+    completed: Notify,
+    active: Cell<bool>,
+}
+
 #[allow(dead_code)]
 pub struct LibeiInputCapture {
     input_capture: Pin<Box<InputCapture>>,
     capture_task: JoinHandle<Result<(), CaptureError>>,
     event_rx: Receiver<(Position, CaptureEvent)>,
     notify_capture: Sender<LibeiNotifyEvent>,
-    notify_release: Arc<Notify>,
+    release: Rc<CaptureRelease>,
     cancellation_token: CancellationToken,
     terminated: bool,
 }
@@ -238,14 +245,14 @@ impl LibeiInputCapture {
 
         let (event_tx, event_rx) = mpsc::channel(1);
         let (notify_capture, notify_rx) = mpsc::channel(1);
-        let notify_release = Arc::new(Notify::new());
+        let release = Rc::new(CaptureRelease::default());
 
         let cancellation_token = CancellationToken::new();
 
         let capture = do_capture(
             input_capture_ptr,
             notify_rx,
-            notify_release.clone(),
+            release.clone(),
             first_session,
             event_tx,
             cancellation_token.clone(),
@@ -257,7 +264,7 @@ impl LibeiInputCapture {
             event_rx,
             capture_task,
             notify_capture,
-            notify_release,
+            release,
             cancellation_token,
             terminated: false,
         };
@@ -269,7 +276,7 @@ impl LibeiInputCapture {
 async fn do_capture(
     input_capture: *const InputCapture,
     mut capture_event: Receiver<LibeiNotifyEvent>,
-    notify_release: Arc<Notify>,
+    release: Rc<CaptureRelease>,
     session: Option<(Session<InputCapture>, BitFlags<Capabilities>)>,
     event_tx: Sender<(Position, CaptureEvent)>,
     cancellation_token: CancellationToken,
@@ -327,7 +334,7 @@ async fn do_capture(
                 &event_tx,
                 &active_clients,
                 &mut next_barrier_id,
-                &notify_release,
+                &release,
                 (cancel_session.clone(), cancel_update.clone()),
             );
 
@@ -342,6 +349,8 @@ async fn do_capture(
             if let Err(e) = session.close().await {
                 log::warn!("session.close(): {e}");
             }
+            release.active.set(false);
+            release.completed.notify_waiters();
 
             // propagate error from capture session
             capture_result?;
@@ -370,7 +379,7 @@ async fn do_capture_session(
     event_tx: &Sender<(Position, CaptureEvent)>,
     active_clients: &[Position],
     next_barrier_id: &mut NonZeroU32,
-    notify_release: &Notify,
+    release: &CaptureRelease,
     cancel: (CancellationToken, CancellationToken),
 ) -> Result<(), CaptureError> {
     let (cancel_session, cancel_update) = cancel;
@@ -442,12 +451,13 @@ async fn do_capture_session(
                         },
                     };
                     current_pos.replace(Some(pos));
+                    release.active.set(true);
 
                     // client entered => send event
                     event_tx.send((pos, CaptureEvent::Begin)).await.expect("no channel");
 
                     tokio::select! {
-                        _ = notify_release.notified() => { /* capture release */
+                        _ = release.requested.notified() => { /* capture release */
                             log::debug!("release session requested");
                         },
                         _ = release_session.notified() => { /* release session */
@@ -461,9 +471,11 @@ async fn do_capture_session(
                     }
 
                     release_capture(input_capture, session, activated, pos).await?;
+                    release.active.set(false);
+                    release.completed.notify_waiters();
 
                 }
-                _ = notify_release.notified() => { /* capture release -> we are not capturing anyway, so ignore */
+                _ = release.requested.notified() => { /* capture release -> we are not capturing anyway, so ignore */
                     log::debug!("release session requested");
                 },
                 _ = release_session.notified() => { /* release session */
@@ -626,7 +638,19 @@ impl LanMouseInputCapture for LibeiInputCapture {
     }
 
     async fn release(&mut self) -> Result<(), CaptureError> {
-        self.notify_release.notify_waiters();
+        if !self.release.active.get() {
+            return Ok(());
+        }
+        let completion = self.release.completed.notified();
+        self.release.requested.notify_one();
+        if tokio::time::timeout(std::time::Duration::from_secs(2), completion)
+            .await
+            .is_err()
+        {
+            return Err(CaptureError::PointerWarp(
+                "timed out waiting for Wayland input capture to release".to_owned(),
+            ));
+        }
         Ok(())
     }
 

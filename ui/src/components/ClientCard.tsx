@@ -3,6 +3,7 @@ import { sendRequest } from "../lib/lanMouse";
 import type { ClientEntry, FrontendState } from "../state/frontendState";
 import type { Position } from "../types/ipc";
 import { AudioSettings } from "./AudioSettings";
+import { ShortcutRecorder } from "./ShortcutRecorder";
 
 interface Props { client: ClientEntry; frontend: FrontendState }
 const positions: Position[] = ["left", "right", "top", "bottom"];
@@ -39,6 +40,7 @@ export function ClientCard({ client, frontend }: Props) {
           <label className="field-block"><span>Screen edge</span><select value={client.config.pos} onChange={(event) => void sendRequest({ UpdatePosition: [client.handle, event.currentTarget.value as Position] })}>{positions.map((position) => <option key={position} value={position}>{position[0].toUpperCase() + position.slice(1)}</option>)}</select></label>
           <label className="field-block"><span>Keyboard layout</span><select value={client.config.keyboard_layout ?? ""} onChange={(event) => void sendRequest({ UpdateKeyboardLayout: [client.handle, event.currentTarget.value || null] })}><option value="">Automatic (Windows)</option><option value="es">Spanish (Spain)</option><option value="br">Portuguese (Brazil)</option><option value="latam">Spanish (Latin America)</option></select></label>
         </div>
+        <div className="shortcut-setting peer-shortcut-setting"><div><strong>Switch to this computer</strong><small>Optional global shortcut for this peer</small></div><ShortcutRecorder label={`Shortcut for ${title}`} value={client.config.switch_shortcut} onChange={(shortcut) => void sendRequest({ SetClientSwitchShortcut: [client.handle, shortcut] })} /><small className="field-hint">Use a modifier and a key. Press Backspace or Delete to clear.</small></div>
         <div className="client-meta"><div><span>Resolved addresses</span><strong>{client.state.ips.length ? client.state.ips.join(" · ") : "No addresses resolved"}</strong></div><div><span>Peer version</span><strong className={client.state.peer_commit ? "" : "muted"}>{commit}</strong></div><button className="button subtle" onClick={() => void sendRequest({ ResolveDns: client.handle })} disabled={client.state.resolving}>Resolve DNS</button></div>
         <div className="subsection-heading"><div><p className="eyebrow">PER PEER</p><h3>Audio</h3></div></div>
         <AudioSettings config={client.config.audio} devices={frontend.audioDevices} status={frontend.audioPeerStatus[client.handle]} onChange={(audio) => void sendRequest({ UpdateAudioConfig: [client.handle, audio] })} />
