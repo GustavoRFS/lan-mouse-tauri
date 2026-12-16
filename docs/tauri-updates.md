@@ -1,9 +1,10 @@
 # Tauri updates
 
 Lan Mouse uses the Tauri updater plugin and GitHub Releases as a static update
-server. The desktop app checks for updates when the user selects **General →
-Software updates → Check**. Available updates are downloaded, signature-checked,
-installed, and followed by an app restart.
+server. Select **Check for updates…** in the tray menu to open the update panel
+and start checking. The same panel is available under **General → Software
+updates**. When a version is available, select **Install** to download it,
+verify its signature, install it, and restart the app.
 
 ## Supported update packages
 
@@ -30,10 +31,8 @@ from the repository.
    are attached to the GitHub Release.
 4. The app reads
    `https://github.com/GustavoRFS/lan-mouse-tauri/releases/latest/download/latest.json`.
-   GitHub's `latest` URL selects the most recent non-prerelease release, so
-development prereleases do not become production updates. This repository does
-not have a published release yet; update checks become available after the first
-stable Tauri tag is built and published.
+   GitHub's `latest` URL selects the most recent non-prerelease release.
+   The first signed stable release sets up the update channel for future versions.
 
 `scripts/generate_updater_manifest.py` fails the release if a package or its
 signature is missing. It uses the same tag and asset names as the release

@@ -172,6 +172,7 @@ jobs:
     needs: [validate-release, windows-release-build, linux-release-build, linux-arm64-release-build]
     runs-on: "ubuntu-latest"
     steps:
+    - uses: actions/checkout@v6
     - name: Download build artifacts
       uses: actions/download-artifact@v4
     - name: Get release metadata

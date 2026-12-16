@@ -210,6 +210,7 @@ mod tests {
             .unwrap();
         let worker = ManuallyDrop::new(EventThread {
             request_buffer: Default::default(),
+            jump_target: Default::default(),
             thread: None,
             thread_id: id,
         });
@@ -264,6 +265,7 @@ mod tests {
         let id = ready_rx.recv().unwrap();
         let mut worker = EventThread {
             request_buffer: Default::default(),
+            jump_target: Default::default(),
             thread: Some(thread),
             thread_id: id,
         };

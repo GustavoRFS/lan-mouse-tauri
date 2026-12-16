@@ -23,7 +23,10 @@ use std::{
     os::unix::net::UnixStream,
     pin::Pin,
     rc::Rc,
-    sync::{Arc, LazyLock},
+    sync::{
+        Arc, LazyLock,
+        atomic::{AtomicBool, Ordering},
+    },
     task::{Context, Poll},
 };
 use tokio::{
@@ -80,7 +83,7 @@ enum LibeiNotifyEvent {
 struct CaptureRelease {
     requested: Notify,
     completed: Notify,
-    active: Cell<bool>,
+    active: AtomicBool,
 }
 
 #[allow(dead_code)]
@@ -89,7 +92,7 @@ pub struct LibeiInputCapture {
     capture_task: JoinHandle<Result<(), CaptureError>>,
     event_rx: Receiver<(Position, CaptureEvent)>,
     notify_capture: Sender<LibeiNotifyEvent>,
-    release: Rc<CaptureRelease>,
+    release: Arc<CaptureRelease>,
     cancellation_token: CancellationToken,
     terminated: bool,
 }
@@ -245,7 +248,7 @@ impl LibeiInputCapture {
 
         let (event_tx, event_rx) = mpsc::channel(1);
         let (notify_capture, notify_rx) = mpsc::channel(1);
-        let release = Rc::new(CaptureRelease::default());
+        let release = Arc::new(CaptureRelease::default());
 
         let cancellation_token = CancellationToken::new();
 
@@ -276,7 +279,7 @@ impl LibeiInputCapture {
 async fn do_capture(
     input_capture: *const InputCapture,
     mut capture_event: Receiver<LibeiNotifyEvent>,
-    release: Rc<CaptureRelease>,
+    release: Arc<CaptureRelease>,
     session: Option<(Session<InputCapture>, BitFlags<Capabilities>)>,
     event_tx: Sender<(Position, CaptureEvent)>,
     cancellation_token: CancellationToken,
@@ -349,7 +352,7 @@ async fn do_capture(
             if let Err(e) = session.close().await {
                 log::warn!("session.close(): {e}");
             }
-            release.active.set(false);
+            release.active.store(false, Ordering::Release);
             release.completed.notify_waiters();
 
             // propagate error from capture session
@@ -451,7 +454,7 @@ async fn do_capture_session(
                         },
                     };
                     current_pos.replace(Some(pos));
-                    release.active.set(true);
+                    release.active.store(true, Ordering::Release);
 
                     // client entered => send event
                     event_tx.send((pos, CaptureEvent::Begin)).await.expect("no channel");
@@ -471,7 +474,7 @@ async fn do_capture_session(
                     }
 
                     release_capture(input_capture, session, activated, pos).await?;
-                    release.active.set(false);
+                    release.active.store(false, Ordering::Release);
                     release.completed.notify_waiters();
 
                 }
@@ -638,7 +641,7 @@ impl LanMouseInputCapture for LibeiInputCapture {
     }
 
     async fn release(&mut self) -> Result<(), CaptureError> {
-        if !self.release.active.get() {
+        if !self.release.active.load(Ordering::Acquire) {
             return Ok(());
         }
         let completion = self.release.completed.notified();
