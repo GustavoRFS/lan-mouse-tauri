@@ -13,7 +13,7 @@ log = "0.4.22"
 input-event = { path = "../input-event", version = "0.4.0" }
 tempfile = "3.25.0"
 thiserror = "2.0.0"
-tokio = { version = "1.32.0", features = [
+tokio = { version = "1.54.2", features = [
     "io-util",
     "io-std",
     "macros",

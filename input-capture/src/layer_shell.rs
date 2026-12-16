@@ -512,7 +512,9 @@ impl LayerShellInputCapture {
         };
         state.read_guard = Some(read_guard);
 
-        let inner = AsyncFd::new(Inner { queue, state })?;
+        // The owned queue keeps the same connection open until Inner is dropped.
+        let inner =
+            unsafe { AsyncFd::register(Inner { queue, state }) }.map_err(std::io::Error::from)?;
 
         Ok(LayerShellInputCapture(inner))
     }

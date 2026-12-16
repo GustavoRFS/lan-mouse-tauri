@@ -371,7 +371,7 @@ trait Capture: Stream<Item = Result<(CapturePoint, CaptureEvent), CaptureError>>
     fn jump_to(&mut self, point: &CapturePoint) -> Result<(), CaptureError> {
         #[cfg(all(unix, not(target_os = "macos"), layer_shell))]
         {
-            return crate::layer_shell::move_pointer_to_edge(point);
+            crate::layer_shell::move_pointer_to_edge(point)
         }
         #[cfg(not(all(unix, not(target_os = "macos"), layer_shell)))]
         {
